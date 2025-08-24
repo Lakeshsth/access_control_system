@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+
+{% block title %}Access Logs - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h2><i class="fas fa-list-alt me-2"></i>Access Logs</h2>
+        <p class="text-muted">Complete history of access attempts</p>
+    </div>
+</div>
+
+<div class="admin-card p-4">
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead class="table-dark">
+                <tr>
+                    <th>Timestamp</th>
+                    <th>User</th>
+                    <th>Username Attempted</th>
+                    <th>Result</th>
+                    <th>IP Address</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for attempt in attempts %}
+                <tr class="log-entry log-{% if attempt.result == 'success' %}success{% else %}failed{% endif %}">
+                    <td>
+                        <small>{{ attempt.timestamp|date:"M d, Y" }}</small><br>
+                        <small class="text-muted">{{ attempt.timestamp|time:"H:i:s" }}</small>
+                    </td>
+                    <td>
+                        {% if attempt.user %}
+                        <strong>{{ attempt.user.username }}</strong><br>
+                        <small class="text-muted">{{ attempt.user.get_full_name|default:"-" }}</small>
+                        {% else %}
+                        <em class="text-muted">Unknown</em>
+                        {% endif %}
+                    </td>
+                    <td>{{ attempt.username_attempted }}</td>
+                    <td>
+                        {% if attempt.result == 'success' %}
+                        <span class="badge bg-success">
+                            <i class="fas fa-check me-1"></i>Success
+                        </span>
+                        {% elif attempt.result == 'failed_credentials' %}
+                        <span class="badge bg-danger">
+                            <i class="fas fa-times me-1"></i>Invalid Credentials
+                        </span>
+                        {% elif attempt.result == 'failed_locked' %}
+                        <span class="badge bg-warning">
+                            <i class="fas fa-lock me-1"></i>Account Locked
+                        </span>
+                        {% elif attempt.result == 'failed_time' %}
+                        <span class="badge bg-info">
+                            <i class="fas fa-clock me-1"></i>Time Restricted
+                        </span>
+                        {% elif attempt.result == 'failed_inactive' %}
+                        <span class="badge bg-secondary">
+                            <i class="fas fa-user-slash me-1"></i>Inactive Account
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <code>{{ attempt.ip_address }}</code>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-5">
+                        <i class="fas fa-inbox fa-2x mb-2"></i><br>
+                        No access logs available
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

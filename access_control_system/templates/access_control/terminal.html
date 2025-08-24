@@ -1,0 +1,308 @@
+{% extends 'base.html' %}
+
+{% block title %}Access Terminal - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="terminal-container p-4">
+            <!-- Header -->
+            <div class="text-center mb-4">
+                <h2 class="mb-3">
+                    <i class="fas fa-lock me-2"></i>
+                    SECURE ACCESS TERMINAL
+                </h2>
+                <div class="mb-3">
+                    <span class="state-indicator state-{{ current_state }}"></span>
+                    <span class="text-uppercase">Status: {{ current_state|title }}</span>
+                </div>
+            </div>
+
+            <!-- State Display -->
+            <div class="mb-4 p-3 border rounded" id="state-display">
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <span id="state-message">{{ state_message }}</span>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div id="control-panel">
+                <!-- Start Button (Idle State) -->
+                <div id="start-panel" class="text-center"
+                    style="display: {% if current_state == 'idle' %}block{% else %}none{% endif %};">
+                    <button class="btn btn-terminal btn-lg px-5" id="start-btn">
+                        <i class="fas fa-power-off me-2"></i>START SYSTEM
+                    </button>
+                </div>
+
+                <!-- Credentials Input (Waiting Input State) -->
+                <div id="credentials-panel"
+                    style="display: {% if current_state == 'waiting_input' %}block{% else %}none{% endif %};">
+                    <form id="credentials-form">
+                        <div class="mb-3">
+                            <label class="form-label">USERNAME:</label>
+                            <input type="text" class="form-control form-control-terminal" id="username" name="username"
+                                required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">PASSWORD:</label>
+                            <input type="password" class="form-control form-control-terminal" id="password"
+                                name="password" required>
+                        </div>
+                        <div class="text-center">
+                            <button type="submit" class="btn btn-terminal me-3">
+                                <i class="fas fa-sign-in-alt me-2"></i>AUTHENTICATE
+                            </button>
+                            <button type="button" class="btn btn-terminal" id="reset-btn">
+                                <i class="fas fa-undo me-2"></i>RESET
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Verification State -->
+                <div id="verification-panel"
+                    style="display: {% if current_state == 'verification' %}block{% else %}none{% endif %};">
+                    <div class="text-center">
+                        <div class="spinner-border text-success mb-3" role="status">
+                            <span class="visually-hidden">Verifying...</span>
+                        </div>
+                        <p>VERIFYING CREDENTIALS...</p>
+                    </div>
+                </div>
+
+                <!-- Access Granted -->
+                <div id="granted-panel"
+                    style="display: {% if current_state == 'access_granted' %}block{% else %}none{% endif %};">
+                    <div class="text-center">
+                        <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                        <h4>ACCESS GRANTED</h4>
+                        <button class="btn btn-terminal mt-3" id="open-door-btn">
+                            <i class="fas fa-door-open me-2"></i>OPEN DOOR
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Access Denied -->
+                <div id="denied-panel"
+                    style="display: {% if current_state == 'access_denied' %}block{% else %}none{% endif %};">
+                    <div class="text-center">
+                        <i class="fas fa-times-circle fa-3x text-danger mb-3"></i>
+                        <h4>ACCESS DENIED</h4>
+                        <div class="mt-3">
+                            <button class="btn btn-terminal me-3" id="retry-btn">
+                                <i class="fas fa-redo me-2"></i>TRY AGAIN
+                            </button>
+                            <button class="btn btn-terminal" id="reset-denied-btn">
+                                <i class="fas fa-home me-2"></i>RESET
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Door Open -->
+                <div id="door-panel"
+                    style="display: {% if current_state == 'door_open' %}block{% else %}none{% endif %};">
+                    <div class="text-center">
+                        <i class="fas fa-door-open fa-3x text-success mb-3"></i>
+                        <h4>DOOR IS OPEN</h4>
+                        <p>Please proceed. Door will close automatically.</p>
+                        <div class="progress mt-3">
+                            <div class="progress-bar bg-success" role="progressbar" style="width: 100%" id="door-timer">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Session Info -->
+            <div class="mt-4 pt-3 border-top small text-muted">
+                <div class="row">
+                    <div class="col-md-6">
+                        <strong>Session ID:</strong> {{ session_id }}
+                    </div>
+                    <div class="col-md-6 text-md-end">
+                        <strong>System Time:</strong> <span id="current-time"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="terminal-container mt-4 p-3">
+            <h5 class="mb-3">
+                <i class="fas fa-history me-2"></i>Recent Activity
+            </h5>
+            <div id="activity-log" style="max-height: 200px; overflow-y: auto;">
+                <div class="small text-muted">System initialized...</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const sessionId = '{{ session_id }}';
+        let currentState = '{{ current_state }}';
+
+        // Update time display
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('current-time').textContent = now.toLocaleString();
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        // Log activity
+        function logActivity(message, type = 'info') {
+            const log = document.getElementById('activity-log');
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = `small mb-1 text-${type}`;
+            entry.innerHTML = `[${timestamp}] ${message}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        // Update UI based on state
+        function updateUI(state, message, data = {}) {
+            // Hide all panels
+            document.querySelectorAll('[id$="-panel"]').forEach(panel => {
+                panel.style.display = 'none';
+            });
+
+            // Update state indicator
+            const indicator = document.querySelector('.state-indicator');
+            indicator.className = `state-indicator state-${state}`;
+
+            // Update status text
+            document.querySelector('.text-uppercase').textContent = `Status: ${state.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}`;
+
+            // Update message
+            document.getElementById('state-message').textContent = message;
+
+            // Show appropriate panel
+            const panelMap = {
+                'idle': 'start-panel',
+                'waiting_input': 'credentials-panel',
+                'verification': 'verification-panel',
+                'access_granted': 'granted-panel',
+                'access_denied': 'denied-panel',
+                'door_open': 'door-panel'
+            };
+
+            const panelId = panelMap[state];
+            if (panelId) {
+                document.getElementById(panelId).style.display = 'block';
+            }
+
+            // Handle door open timer
+            if (state === 'door_open') {
+                startDoorTimer();
+            }
+
+            currentState = state;
+            logActivity(message, getLogType(state));
+        }
+
+        function getLogType(state) {
+            switch (state) {
+                case 'access_granted':
+                case 'door_open':
+                    return 'success';
+                case 'access_denied':
+                    return 'danger';
+                case 'verification':
+                    return 'warning';
+                default:
+                    return 'info';
+            }
+        }
+
+        // API call function
+        async function callAPI(action, data = {}) {
+            try {
+                const response = await fetch('{% url "access_control:api" %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        action: action,
+                        session_id: sessionId,
+                        ...data
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    updateUI(result.current_state, result.message, result);
+                    return result;
+                } else {
+                    throw new Error(result.error || 'Request failed');
+                }
+            } catch (error) {
+                console.error('API Error:', error);
+                logActivity(`Error: ${error.message}`, 'danger');
+                alert(`Error: ${error.message}`);
+            }
+        }
+
+        // Door timer
+        function startDoorTimer() {
+            const progressBar = document.getElementById('door-timer');
+            let width = 100;
+            const timer = setInterval(() => {
+                width -= 2;
+                progressBar.style.width = width + '%';
+
+                if (width <= 0) {
+                    clearInterval(timer);
+                    callAPI('timeout');
+                }
+            }, 100); // 5 seconds total (100 * 50ms)
+        }
+
+        // Event listeners
+        document.getElementById('start-btn').addEventListener('click', () => {
+            callAPI('start');
+        });
+
+        document.getElementById('credentials-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            callAPI('enter_credentials', { username, password });
+        });
+
+        document.getElementById('open-door-btn').addEventListener('click', () => {
+            callAPI('open_door');
+        });
+
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            callAPI('reset');
+            document.getElementById('credentials-form').reset();
+        });
+
+        document.getElementById('retry-btn').addEventListener('click', () => {
+            callAPI('reset');
+        });
+
+        document.getElementById('reset-denied-btn').addEventListener('click', () => {
+            callAPI('timeout');
+        });
+
+        // Auto-focus username input when in waiting state
+        if (currentState === 'waiting_input') {
+            document.getElementById('username').focus();
+        }
+
+        logActivity('Terminal interface loaded');
+    });
+</script>
+{% endblock %}
